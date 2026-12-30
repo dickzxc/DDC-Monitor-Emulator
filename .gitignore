@@ -1,0 +1,19 @@
+# Build outputs
+/DDC_Monitor_Emulator/build_cli/
+/DDC_Monitor_Emulator/obj/
+/DDC_Monitor_Emulator/.settings/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local reference material, not part of the published project
+/DDC_Decode/
+/MS2133_*
+/24pin*
+/release note.txt
+
+# Editor / OS files
+.DS_Store
+Thumbs.db
+*.user

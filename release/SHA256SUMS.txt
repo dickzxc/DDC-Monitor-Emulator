@@ -1,0 +1,2 @@
+6c9065e4bd2ac3a5a767f37610904cc286ed641c0fecd1e2a499d05d0c181a79  DDC_Monitor_Emulator_v1.5.hex
+b8b7d6c35e98bdcab3e0e3e1ab15b3dd7885a3b639a95430ce0e25ddbf635f0a  DDC_Monitor_Emulator_v1.5.bin

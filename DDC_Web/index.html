@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DDC Studio · CH32V203 显示器模拟器</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">DDC</div>
+            <div>
+                <div class="brand-title">DDC Studio</div>
+                <div class="brand-sub">CH32V203C8T6</div>
+            </div>
+        </div>
+
+        <nav class="nav">
+            <button class="nav-btn active" data-tab="connection">
+                <span class="nav-icon">◈</span><span>设备连接</span>
+            </button>
+            <button class="nav-btn" data-tab="edid">
+                <span class="nav-icon">▦</span><span>EDID 编辑</span>
+            </button>
+            <button class="nav-btn" data-tab="ddcci">
+                <span class="nav-icon">◐</span><span>DDC/CI</span>
+            </button>
+            <button class="nav-btn" data-tab="hdcp">
+                <span class="nav-icon">◇</span><span>HDCP / SCDC</span>
+            </button>
+            <button class="nav-btn" data-tab="log">
+                <span class="nav-icon">≡</span><span>通信日志</span>
+            </button>
+        </nav>
+
+        <div class="connect-card">
+            <div class="connect-state">
+                <span id="connectionDot" class="dot"></span>
+                <div>
+                    <div id="connectionLabel" class="connect-title">未连接</div>
+                    <div id="connectionDetail" class="connect-detail">Web Serial · 115200 8N1</div>
+                </div>
+            </div>
+            <button id="btnConnect" class="btn btn-primary btn-block">连接串口</button>
+            <button id="btnDisconnect" class="btn btn-ghost btn-block" hidden>断开连接</button>
+            <div class="connect-note">需要 Chrome / Edge，并通过 localhost 或 HTTPS 打开。</div>
+        </div>
+    </aside>
+
+    <main class="main">
+        <header class="topbar">
+            <div>
+                <h1>DDC 显示器模拟器配置工具</h1>
+                <p>自定义 EDID、DDC/CI、SCDC、HDCP 能力，并保存到 MCU 内部 Flash。</p>
+            </div>
+            <div class="top-status">
+                <span id="sourceBadge" class="badge badge-muted">内置默认</span>
+                <span id="deviceSummary" class="device-summary">未读取设备</span>
+            </div>
+        </header>
+
+        <section id="tab-connection" class="tab active">
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-head">
+                        <h2>设备信息</h2>
+                        <div class="toolbar">
+                            <button id="btnGetInfo" class="btn btn-small requires-conn" disabled>刷新信息</button>
+                            <button id="btnTestDownstream" class="btn btn-small btn-secondary requires-conn" disabled title="只发送地址 0xA8 和寄存器指针 0x20，不修改寄存器">测试下行 I²C</button>
+                        </div>
+                    </div>
+                    <div class="info-grid">
+                        <div class="info-item"><span>协议版本</span><strong id="infoProtocol">—</strong></div>
+                        <div class="info-item"><span>固件版本</span><strong id="infoFirmware">—</strong></div>
+                        <div class="info-item"><span>配置长度</span><strong id="infoConfigSize">—</strong></div>
+                        <div class="info-item"><span>Flash 活动槽</span><strong id="infoSlot">—</strong></div>
+                        <div class="info-item"><span>保存序号</span><strong id="infoSeq">—</strong></div>
+                        <div class="info-item"><span>当前来源</span><strong id="infoSource">—</strong></div>
+                        <div class="info-item"><span>SCDC 下行</span><strong id="infoScDC">—</strong></div>
+                        <div class="info-item"><span>SCDC 最近结果</span><strong id="infoScDCLast">—</strong></div>
+                        <div class="info-item"><span>下游线路电平</span><strong id="infoScDCLevels">—</strong></div>
+                        <div class="info-item"><span>最近操作</span><strong id="infoState">等待连接</strong></div>
+                        <div class="info-item"><span>串口链路</span><strong id="infoLink">未连接</strong></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-head">
+                        <h2>快捷操作</h2>
+                    </div>
+                    <div class="action-stack">
+                        <button id="btnReadConfigTop" class="btn btn-secondary requires-conn" disabled>从 MCU 读取当前配置</button>
+                        <button id="btnDefaults" class="btn btn-secondary requires-conn" disabled>载入内置默认配置到表单</button>
+                        <button id="btnLoadFlash" class="btn btn-secondary requires-conn" disabled>从 Flash 重新加载并脉冲 HPD</button>
+                        <button id="btnHpdPulse" class="btn btn-secondary requires-conn" disabled>脉冲 HPD（100 ms）</button>
+                    </div>
+                    <div class="hint-box">
+                        <strong>Flash 存储策略：</strong>配置占用 1084 字节，使用 0x0800E000 与 0x0800F000 两个 4 KB 页交替保存，带序号和 CRC32。新槽写入并校验通过后才生效；保存过程中断电，旧槽仍可恢复。
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-head"><h2>使用流程</h2></div>
+                <ol class="steps">
+                    <li>连接 USB 转串口（PA9=TXD、PA10=RXD、GND 共地），波特率 115200。</li>
+                    <li>点击“连接串口”，工具会自动读取设备配置。</li>
+                    <li>在 EDID / DDC/CI / HDCP 页面修改字段，点击“应用到 RAM”可立即测试。</li>
+                    <li>确认效果后点击“保存到 Flash”，断电后配置仍然保留；保存会自动脉冲 HPD，让主机重新读取 EDID。</li>
+                </ol>
+            </div>
+        </section>
+
+        <section id="tab-edid" class="tab">
+            <div class="card">
+                <div class="card-head">
+                    <div>
+                        <h2>EDID 256 字节</h2>
+                        <p class="card-sub">每行 16 字节，支持直接编辑、粘贴、导入 .bin 或十六进制文本。</p>
+                    </div>
+                    <div class="toolbar">
+                        <button id="btnReadEdid" class="btn btn-small btn-secondary requires-conn" disabled>从 MCU 读取 EDID</button>
+                        <button id="btnImportEdid" class="btn btn-small btn-secondary">导入文件</button>
+                        <input id="fileEdid" type="file" accept=".bin,.hex,.txt" hidden>
+                        <button id="btnExportEdid" class="btn btn-small btn-secondary">导出 .bin</button>
+                        <button id="btnFixChecksum" class="btn btn-small btn-secondary">修复校验和</button>
+                        <button id="btnEdidNormalize" class="btn btn-small btn-ghost">整理格式</button>
+                    </div>
+                </div>
+
+                <div class="edid-layout">
+                    <div class="edid-editor-wrap">
+                        <textarea id="edidHex" class="hex-editor" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+                        <div class="editor-foot">
+                            <span id="edidValidation" class="validation-text">256 字节</span>
+                            <span class="muted">修改后会自动刷新解析结果，但不会自动改写校验和。</span>
+                        </div>
+                    </div>
+
+                    <div class="edid-side">
+                        <div class="card inset-card">
+                            <div class="card-head"><h3>校验状态</h3></div>
+                            <div class="check-row"><span>Block 0 头</span><span id="edidHeaderStatus" class="pill">—</span></div>
+                            <div class="check-row"><span>Block 0 校验和</span><span id="checksum0Status" class="pill">—</span></div>
+                            <div class="check-row"><span>Block 1 校验和</span><span id="checksum1Status" class="pill">—</span></div>
+                            <div class="check-row"><span>扩展块数量</span><span id="edidExtCount">—</span></div>
+                        </div>
+
+                        <div class="card inset-card">
+                            <div class="card-head"><h3>快捷字段</h3></div>
+                            <div class="form-grid">
+                                <label>厂商 PNP ID
+                                    <input id="fMfg" maxlength="3" placeholder="CND" autocomplete="off">
+                                </label>
+                                <label>产品码 (hex)
+                                    <input id="fProduct" maxlength="4" placeholder="3BC9" autocomplete="off">
+                                </label>
+                                <label>序列号数值 (hex)
+                                    <input id="fSerial" maxlength="8" placeholder="00000000" autocomplete="off">
+                                </label>
+                                <label>生产周
+                                    <input id="fWeek" type="number" min="0" max="255">
+                                </label>
+                                <label>生产年份
+                                    <input id="fYear" type="number" min="1990" max="2245">
+                                </label>
+                                <label>产品名称 (0xFC)
+                                    <input id="fName" maxlength="13" placeholder="MAG 255F X24" autocomplete="off">
+                                </label>
+                                <label class="span-2">序列号字符串 (0xFF)
+                                    <input id="fSerialText" maxlength="13" placeholder="BC9M086900147" autocomplete="off">
+                                </label>
+                            </div>
+                            <div class="muted small">快捷字段修改后会自动重算两个 128 字节块的校验和。</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-head"><h2>EDID 解析摘要</h2></div>
+                <div id="edidSummary" class="summary-grid"></div>
+            </div>
+        </section>
+
+        <section id="tab-ddcci" class="tab">
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-head"><h2>DDC/CI / MCCS 数值</h2></div>
+                    <div class="form-grid">
+                        <label>当前亮度 (VCP 0x10)
+                            <input id="fBrightness" type="number" min="0" max="65535">
+                        </label>
+                        <label>最大亮度
+                            <input id="fBrightnessMax" type="number" min="1" max="65535">
+                        </label>
+                        <label>当前对比度 (VCP 0x12)
+                            <input id="fContrast" type="number" min="0" max="65535">
+                        </label>
+                        <label>最大对比度
+                            <input id="fContrastMax" type="number" min="1" max="65535">
+                        </label>
+                    </div>
+                    <div class="hint-box compact">
+                        Get VCP 返回 16 位最大值和当前值；Set VCP 写入时 MCU 会按最大值钳位。修改这里只改变虚拟寄存器，不会改变真实画面亮度。
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-head">
+                        <h2>DDC/CI 能力字符串</h2>
+                        <button id="btnCapsDefault" class="btn btn-small btn-ghost">恢复默认字符串</button>
+                    </div>
+                    <textarea id="fCaps" class="caps-editor" maxlength="512" spellcheck="false"></textarea>
+                    <div class="editor-foot">
+                        <span id="capsCount">0 / 512</span>
+                        <span id="capsWarning" class="muted">建议至少声明 vcp(10 12)。</span>
+                    </div>
+                    <div class="hint-box compact">
+                        不同品牌可以直接粘贴自己的 capability 字符串，最多 512 字节。修改 EDID 后这里的内容也应与目标显示器一致。
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <div>
+                        <h2>VCP 特性表</h2>
+                        <p class="card-sub">每个条目对应 Get/Set VCP 的返回值。亮度 0x10、对比度 0x12 由上方字段单独控制，不在下表中重复。</p>
+                    </div>
+                    <div class="toolbar">
+                        <button id="btnParseVcp" class="btn btn-small btn-secondary">从能力字符串生成 VCP 列表</button>
+                        <button id="btnAddVcp" class="btn btn-small btn-secondary">添加 VCP</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="vcp-table">
+                        <thead>
+                        <tr><th>VCP 代码</th><th>类型</th><th>最大值</th><th>当前值</th><th>说明</th><th></th></tr>
+                        </thead>
+                        <tbody id="vcpTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="hint-box compact">
+                    代码使用十六进制（如 14、60、D6、CC）。类型 0 为动作类、类型 1 为连续/枚举数值类。真实显示器的 capability 字符串决定主机预期，VCP 表决定 Get VCP 实际返回值。
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-hdcp" class="tab">
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-head"><h2>HDCP 能力寄存器</h2></div>
+                    <div class="form-grid">
+                        <label class="span-2">BKSV（5 字节 hex）
+                            <input id="fBksv" maxlength="14" placeholder="0E AD C8 C5 8F" autocomplete="off">
+                        </label>
+                        <label>BCAPS（hex）
+                            <input id="fBcaps" maxlength="4" placeholder="81" autocomplete="off">
+                        </label>
+                        <label>HDCP2Version（hex）
+                            <input id="fHdcp2" maxlength="4" placeholder="04" autocomplete="off">
+                        </label>
+                    </div>
+                    <div class="hint-box compact">
+                        <span id="bksvBalance">BKSV 需要 20 个 1、20 个 0。</span>
+                    </div>
+                    <div class="hint-box compact warn-box">
+                        本固件只模拟能力读取，不执行完整 HDCP 1.4/2.2 认证。BCAPS=0x81、HDCP2Version=0x04 只影响主机探测结果。
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-head"><h2>SCDC 初始寄存器</h2></div>
+                    <div class="form-grid">
+                        <label>Sink Version（0x01）
+                            <input id="fScdcSink" maxlength="4" placeholder="01" autocomplete="off">
+                        </label>
+                        <label>TMDS_CONFIG 默认值（0x20）
+                            <input id="fScdcTmds" maxlength="4" placeholder="00" autocomplete="off">
+                        </label>
+                        <label>CONFIG_0 默认值（0x30）
+                            <input id="fScdcCfg0" maxlength="4" placeholder="00" autocomplete="off">
+                        </label>
+                    </div>
+                    <div class="hint-box compact">
+                        主机写入 0x20=0x03 时，固件会保存该值并更新 SCRAMBLER_STATUS（0x21）和 STATUS_FLAGS_0（0x40）。这里设置的是上电/应用配置后的初始值。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-log" class="tab">
+            <div class="card">
+                <div class="card-head">
+                    <h2>通信日志</h2>
+                    <button id="btnClearLog" class="btn btn-small btn-ghost">清空日志</button>
+                </div>
+                <pre id="logOutput" class="log-output"></pre>
+            </div>
+        </section>
+
+        <div class="footer-bar">
+            <div id="footerHint" class="footer-hint">连接设备后可读取或写入配置。</div>
+            <div class="footer-actions">
+                <button id="btnReadConfig" class="btn btn-secondary requires-conn" disabled>读取设备配置</button>
+                <button id="btnApplyRam" class="btn btn-secondary requires-conn" disabled>应用到 RAM（会脉冲 HPD）</button>
+                <button id="btnSaveFlash" class="btn btn-primary requires-conn" disabled>保存到 Flash</button>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="protocol.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
